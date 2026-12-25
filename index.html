@@ -30,6 +30,7 @@ button:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
 .card p{margin-top:.7rem}
 @keyframes flip{from{transform:perspective(900px) rotateY(90deg)}}
 @keyframes shine{to{background-position:100% 0}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.grid button{margin:0;font-size:.95rem}
 .bit{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:fall 2.5s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}.bit{display:none}}
@@ -57,6 +58,11 @@ const Q=[
 ["Internet","Your role in the group chat:",[["Sticker and meme supplier","05"],["Reads everything, types nothing","42"],["Replies three days late with full energy","15"],["Makes the plans that revive it","53"]]],
 ["Tech","An assignment is due tonight. You…",[["Open a chatbot first","21"],["Do your best work under pressure","15"],["Finish early, shocking yourself","52"],["One episode first, for motivation","14"]]],
 ["Tech","Sum up your 2026:",[["Started low, ending high","52"],["A blur of deadlines","10"],["Me and my AI against the world","25"],["Great content, would rewatch","04"]]]];
+// edit these lists to change the options
+const PICKS=[
+['Songs','Your song of 2026?',['Bairan','Jaiye Sajana','Khat','Sheesha','Ghar Kab Aaoge','Aari Aari','Jaan Se Guzarte Hain','Yeh Awarapan','Tera Mera Rishta','Chunnari Chunnari','Vaaroon Forever','Shararat','Pavazha Malli','Tujhko']],
+['Movies','Your movie of 2026?',['Ramayana','Dhurandhar: The Revenge','Drishyam: The Conclusion','Border 2','Hanuman Ansh','Mirzapur: The Movie','Bhooth Bangla','Awarapan 2','Alpha','Peddi','Spider-Man: Brand New Day','The Odyssey','Project Hail Mary','Michael']]];
+const fav=[];
 const app=document.getElementById('app');
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
 let n=0,picks=[],who='';
@@ -64,14 +70,24 @@ function home(){
  n=0;picks=[];
  const name=el('input','');name.placeholder='Your name';name.maxLength=18;name.value=who;name.setAttribute('aria-label','Your name');
  const go=el('button','Find my character','go');go.onclick=()=>{who=name.value.trim();ask()};
- app.replaceChildren(el('h1','2026 Rewind'),el('p','Ten choices about your year. One character card. No right answers, only evidence.'),name,go);
+ app.replaceChildren(el('h1','2026 Rewind'),el('p','Ten questions and two favourites. One character card. No right answers, only evidence.'),name,go);
  const all=el('button','All games');all.onclick=()=>{location.hash=''};app.append(all);
 }
+function progress(done){
+ const bar=el('div','','bar');
+ for(let i=0;i<Q.length+PICKS.length;i++)bar.append(el('i','',i<=done?'on':''));
+ return bar;
+}
+function pick(j){
+ const [seg,q,list]=PICKS[j],grid=el('div','','grid');
+ list.forEach(t=>{const b=el('button',t);b.onclick=()=>{fav[j]=t;j+1<PICKS.length?pick(j+1):result()};grid.append(b)});
+ const back=el('button','Back','go');back.style.marginTop='1.5rem';back.onclick=()=>{if(j)pick(j-1);else{n=Q.length-1;ask()}};
+ app.replaceChildren(progress(Q.length+j),el('span',seg,'seg'),el('h2',q),grid,back);scrollTo(0,0);
+}
 function ask(){
- const [seg,q,opts]=Q[n],bar=el('div','','bar');
- Q.forEach((_,i)=>bar.append(el('i','',i<=n?'on':'')));
+ const [seg,q,opts]=Q[n],bar=progress(n);
  app.replaceChildren(bar,el('span',seg,'seg'),el('h2',q));
- opts.forEach(([t,s])=>{const b=el('button',t);b.onclick=()=>{picks[n++]=s;n<Q.length?ask():result()};app.append(b)});
+ opts.forEach(([t,s])=>{const b=el('button',t);b.onclick=()=>{picks[n++]=s;n<Q.length?ask():pick(0)};app.append(b)});
  if(n){const back=el('button','Back','go');back.onclick=()=>{n--;ask()};app.append(back)}
  scrollTo(0,0);
 }
@@ -101,13 +117,15 @@ async function saveCard(i,btn){
   }
   x.fillText(line,530,y);y+=gap;
  };
- write((who||'My')+(who?' in 2026':' 2026'),48,300);
- write(face,230,170);
- write(title,88,110,800);
- write(roast,46,120);
- write('Superpower: '+power,44,110,800);
- write('2027 prediction: '+next,44,110);
- write('Your duo: '+C[DUO[i]][1],44,0,800);
+ write((who||'My')+(who?' in 2026':' 2026'),48,230);
+ write(face,210,140);
+ write(title,80,90,800);
+ write(roast,44,90);
+ write('Superpower: '+power,42,85,800);
+ write('2027 prediction: '+next,42,85);
+ write('Your duo: '+C[DUO[i]][1],42,85,800);
+ write('Song: '+fav[0],40,65);
+ write('Movie: '+fav[1],40,0);
  x.fillStyle='#fff';y=1810;write('Find yours at '+(location.host||'Side Games'),38,0,800);
  c.toBlob(async blob=>{
   const file=new File([blob],'my-2026.png',{type:'image/png'});
@@ -122,7 +140,7 @@ function reveal(){
  const score=C.map((_,i)=>picks.reduce((a,s,k)=>a+(+s[0]===i?2+k/100:0)+(+s[1]===i?1:0),0));
  const i=score.indexOf(Math.max(...score)),[face,title,color,roast,power,next]=C[i];
  const card=el('div','','card');card.style.setProperty('--c',color);
- card.append(el('p',(who||'You')+' in 2026'),el('div',face,'face'),el('h2',title),el('p',roast),el('p','Superpower: '+power),el('p','2027 prediction: '+next),el('p','Your duo: '+C[DUO[i]][0]+' '+C[DUO[i]][1]));
+ card.append(el('p',(who||'You')+' in 2026'),el('div',face,'face'),el('h2',title),el('p',roast),el('p','Superpower: '+power),el('p','2027 prediction: '+next),el('p','Your duo: '+C[DUO[i]][0]+' '+C[DUO[i]][1]),el('p','🎵 '+fav[0]),el('p','🎬 '+fav[1]));
  const share=el('button','Copy my result','go');
  const msg=`I got ${title} ${face} in 2026 Rewind. Which one are you? ${location.href.split('#')[0]}`;
  const save=el('button','Save card','go');save.style.marginTop='2rem';save.onclick=()=>saveCard(i,save);
