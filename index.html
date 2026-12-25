@@ -30,7 +30,9 @@ button:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
 .card p{margin-top:.7rem}
 @keyframes flip{from{transform:perspective(900px) rotateY(90deg)}}
 @keyframes shine{to{background-position:100% 0}}
-@media(prefers-reduced-motion:reduce){.card{animation:none}}
+.bit{position:fixed;top:-12px;width:10px;height:16px;pointer-events:none;animation:fall 2.5s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}.bit{display:none}}
 </style>
 </head>
 <body>
@@ -73,16 +75,60 @@ function ask(){
  if(n){const back=el('button','Back','go');back.onclick=()=>{n--;ask()};app.append(back)}
  scrollTo(0,0);
 }
+let timer;
+const DUO=[4,2,1,5,0,3];
 function result(){
+ app.replaceChildren(el('h2','Reading your 2026…'));
+ timer=setTimeout(reveal,1400);
+}
+function confetti(){
+ for(let k=0;k<60;k++){const b=el('i','','bit');b.style.cssText=`left:${Math.random()*100}%;background:${['#ff4fa3','#ffe14a','#7df0c4','#fff'][k%4]};animation-delay:${Math.random()*.6}s`;document.body.append(b);setTimeout(()=>b.remove(),3200)}
+}
+async function saveCard(i,btn){
+ await document.fonts.ready;
+ const [face,title,color,roast,power,next]=C[i],c=document.createElement('canvas');c.width=1080;c.height=1920;
+ const x=c.getContext('2d');
+ x.fillStyle='#2b22d6';x.fillRect(0,0,1080,1920);
+ x.fillStyle='#120c4a';x.fillRect(100,200,920,1540);
+ x.fillStyle=color;x.fillRect(70,170,920,1540);
+ x.fillStyle='#120c4a';x.textAlign='center';
+ let y=270;
+ const write=(text,size,gap,weight=500)=>{
+  x.font=`${weight} ${size}px "Bricolage Grotesque",sans-serif`;
+  let line='';
+  for(const w of text.split(' ')){
+   if(line&&x.measureText(line+' '+w).width>800){x.fillText(line,530,y);y+=size*1.2;line=w}else line=line?line+' '+w:w;
+  }
+  x.fillText(line,530,y);y+=gap;
+ };
+ write((who||'My')+(who?' in 2026':' 2026'),48,300);
+ write(face,230,170);
+ write(title,88,110,800);
+ write(roast,46,120);
+ write('Superpower: '+power,44,110,800);
+ write('2027 prediction: '+next,44,110);
+ write('Your duo: '+C[DUO[i]][1],44,0,800);
+ x.fillStyle='#fff';y=1810;write('Find yours at '+(location.host||'Side Games'),38,0,800);
+ c.toBlob(async blob=>{
+  const file=new File([blob],'my-2026.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();
+  btn.textContent='Card saved';
+ });
+}
+function reveal(){
  const score=C.map((_,i)=>picks.reduce((a,s,k)=>a+(+s[0]===i?2+k/100:0)+(+s[1]===i?1:0),0));
- const [face,title,color,roast,power,next]=C[score.indexOf(Math.max(...score))];
+ const i=score.indexOf(Math.max(...score)),[face,title,color,roast,power,next]=C[i];
  const card=el('div','','card');card.style.setProperty('--c',color);
- card.append(el('p',(who||'You')+' in 2026'),el('div',face,'face'),el('h2',title),el('p',roast),el('p','Superpower: '+power),el('p','2027 prediction: '+next));
- const share=el('button','Copy my result','go');share.style.marginTop='2rem';
- const msg=`I got ${title} ${face} in 2026 Rewind. Which one are you?`;
+ card.append(el('p',(who||'You')+' in 2026'),el('div',face,'face'),el('h2',title),el('p',roast),el('p','Superpower: '+power),el('p','2027 prediction: '+next),el('p','Your duo: '+C[DUO[i]][0]+' '+C[DUO[i]][1]));
+ const share=el('button','Copy my result','go');
+ const msg=`I got ${title} ${face} in 2026 Rewind. Which one are you? ${location.href.split('#')[0]}`;
+ const save=el('button','Save card','go');save.style.marginTop='2rem';save.onclick=()=>saveCard(i,save);
  share.onclick=()=>navigator.clipboard.writeText(msg).then(()=>share.textContent='Copied',()=>share.textContent=msg);
  const again=el('button','Play again','go');again.onclick=home;
- app.replaceChildren(card,share,again);scrollTo(0,0);
+ app.replaceChildren(card,save,share,again);scrollTo(0,0);confetti();
 }
 // add a game: one entry here, with play() drawing into #app
 const GAMES=[{id:'rewind',face:'🎬',name:'2026 Rewind',text:'Find your character for the year',play:home}];
@@ -90,7 +136,7 @@ function hub(){
  app.replaceChildren(el('h1','Side Games'),el('p','Quick games to play and compare with friends.'));
  GAMES.forEach(g=>{const b=el('button',g.face+' '+g.name+'\n'+g.text);b.style.whiteSpace='pre-line';b.style.marginTop='1.5rem';b.onclick=()=>{location.hash=g.id};app.append(b)});
 }
-function route(){const g=GAMES.find(g=>'#'+g.id===location.hash);g?g.play():hub();scrollTo(0,0)}
+function route(){clearTimeout(timer);const g=GAMES.find(g=>'#'+g.id===location.hash);g?g.play():hub();scrollTo(0,0)}
 addEventListener('hashchange',route);
 route();
 </script>
